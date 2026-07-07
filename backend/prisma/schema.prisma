@@ -1,0 +1,96 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+model User {
+  id        String    @id @default(uuid())
+  name      String
+  email     String    @unique
+  phone     String
+  language  String    @default("EN")
+  bookings  Booking[]
+  sosLogs   SOS[]
+  createdAt DateTime  @default(now())
+}
+
+model Vehicle {
+  id           String         @id @default(uuid())
+  vehicle_no   String         @unique
+  type         String         // bus, train, cab, metro, flight
+  operator     String
+  capacity     Int
+  gps_id       String         @unique
+  trips        Trip[]
+  liveTracking LiveTracking?
+}
+
+model Route {
+  id       String @id @default(uuid())
+  from     String // Origin
+  to       String // Destination
+  distance Float  // in km
+  duration String // e.g. "3h 15m"
+  trips    Trip[]
+}
+
+model Trip {
+  id         String    @id @default(uuid())
+  route      Route     @relation(fields: [routeId], references: [id])
+  routeId    String
+  vehicle    Vehicle   @relation(fields: [vehicleId], references: [id])
+  vehicleId  String
+  departure  DateTime
+  arrival    DateTime
+  status     String    @default("Scheduled") // Scheduled, Active, Delayed, Completed
+  safetyScore Float    @default(90.0)
+  delayProb   Int      @default(0) // 0 to 100% delay likelihood
+  price      Float
+  bookings   Booking[]
+  seats      Seat[]
+}
+
+model Seat {
+  id          String   @id @default(uuid())
+  trip        Trip     @relation(fields: [tripId], references: [id])
+  tripId      String
+  seat_number String
+  status      String   @default("Available") // Available, Reserved, Locked
+  lockedUntil DateTime?
+}
+
+model Booking {
+  id             String   @id @default(uuid())
+  user           User     @relation(fields: [userId], references: [id])
+  userId         String
+  trip           Trip     @relation(fields: [tripId], references: [id])
+  tripId         String
+  seat_number    String
+  payment_status String   @default("Pending") // Pending, Confirmed, Failed
+  amount         Float
+  bookingDate    DateTime @default(now())
+}
+
+model LiveTracking {
+  id         String   @id @default(uuid())
+  vehicle    Vehicle  @relation(fields: [vehicleId], references: [id])
+  vehicleId  String   @unique
+  latitude   Float
+  longitude  Float
+  speed      Float
+  updated_at DateTime @updatedAt
+}
+
+model SOS {
+  id         String   @id @default(uuid())
+  user       User     @relation(fields: [userId], references: [id])
+  userId     String
+  tripId     String
+  location   String   // Lat,Lng coordinates
+  status     String   @default("AlertTriggered") // AlertTriggered, Dispatched, Resolved
+  created_at DateTime @default(now())
+}
